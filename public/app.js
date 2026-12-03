@@ -5,6 +5,7 @@ let self,host,state,socket,reconnectTimer,retry=0,stopped=false,connected=false,
 let videoKey=null,manualSync=false,joined=false,historyPending=false,oldest=null,messageIds=new Set();
 let playbackLocked=false;
 let draftQuote=null, chatPending=null, mentionPattern;
+let mentionChime;
 const nickColors=new Map();
 const nickPalette=[2,4,3,6,7,10,12,5,13,9,11,8];
 const chatTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -22,30 +23,46 @@ $('theme').onclick=()=>{
   applyTheme(night);
   storage.set('theme',night?'night':'light');
 };
+const backgroundMode=$('background-mode');
+backgroundMode.value=storage.get('background')==='wallpaper'?'wallpaper':'color';
+document.documentElement.dataset.background=backgroundMode.value;
+backgroundMode.addEventListener('change',()=>{
+  document.documentElement.dataset.background=backgroundMode.value;
+  storage.set('background',backgroundMode.value);
+});
 const player=new Player({mount:$('player-mount'),onControl:controlFromPlayer,onNotice:notice,onReady:()=>reconcile(true),onAd:ad=>$('sync-status').textContent=ad?'◷ Ad break':'⟳ Syncing',onVideoRejected:()=>{clearTimeout(controlTimer);pendingControl=null;toast('Only the video selected for this room can play here.');}});
 function notice(text){$('player-notice').replaceChildren();$('player-notice').hidden=!text;if(!text)return;$('player-notice').append(document.createTextNode(text));if(state?.video){const link=document.createElement('a');link.href=state.video.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open in VK';$('player-notice').append(link);}}
 function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function error(text){$(joined?'room-error':'entry-error').textContent=text;}
 async function request(path,data){const response=await fetch(path,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const result=await response.json();if(!response.ok)throw new Error(result.error||'Server unavailable.');return result;}
 function send(data){if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(data));return true;}error('Connection lost. Please wait while we reconnect.');return false;}
-function setConnected(value,label){connected=value;$('connection').textContent=label;$('connection').classList.toggle('online',value);$('message').disabled=!value;$('send-message').disabled=!value||!!chatPending;updatePermissions();}
+function updateChatButtons(){
+  $('send-message').disabled=!connected||!!chatPending;
+  $('danmaku-send').disabled=!connected||!!chatPending;
+}
+function setConnected(value,label){connected=value;$('connection').textContent=label;$('connection').classList.toggle('online',value);$('message').disabled=!value;updateChatButtons();updatePermissions();}
 function updatePermissions(){
-  const isHost=host===self;
+  const isHost=!!self&&host===self;
+  if(!isHost&&playbackLocked)setPlaybackLock(false);
   const canControl=connected&&isHost&&!playbackLocked;
   for(const id of ['video-url','open-video','play','pause','seek'])$(id).disabled=!canControl;
   $('seek-form').querySelector('button').disabled=!canControl;
   $('sync').disabled=!connected||playbackLocked;
   $('playback-controls').hidden=!state?.video||!isHost;
-  playbackLock.hidden=!state?.video;
+  playbackLock.hidden=!isHost||!state?.video;
   $('role-note').textContent=isHost?'You are the host':'Host controls playback';
   $('empty-hint').textContent=isHost?'Paste a VK Video link above.':'Waiting for the host to open a video.';
 }
-playbackLock.addEventListener('click',event=>{
-  playbackLocked=!playbackLocked;
-  if(playbackLocked&&player.mount.contains(document.activeElement))playbackLock.focus({preventScroll:true});
+function setPlaybackLock(locked){
+  playbackLocked=locked;
   // Keep the embedded player visible and synced, but remove it from pointer and keyboard input.
-  player.mount.toggleAttribute('inert',playbackLocked);
-  playbackLock.setAttribute('aria-checked',String(playbackLocked));
+  player.mount.toggleAttribute('inert',locked);
+  playbackLock.setAttribute('aria-checked',String(locked));
+}
+playbackLock.addEventListener('click',event=>{
+  if(playbackLock.hidden)return;
+  if(!playbackLocked&&player.mount.contains(document.activeElement))playbackLock.focus({preventScroll:true});
+  setPlaybackLock(!playbackLocked);
   updatePermissions();
   // After a mouse or touch activation, Space must not immediately toggle the switch back.
   if(playbackLocked&&event.detail>0)playbackLock.blur();
@@ -210,6 +227,7 @@ function messageNode(message){
   const {previews,mentioned}=renderMessageText(body,message.text);
   if(message.userId!==self&&(mentioned||message.quote?.userId===self)){
     el.classList.add('mention');
+    el.classList.toggle('direct-mention',mentioned);
     const alert=document.createElement('span');
     alert.className='mention-label';
     alert.textContent='For you';
@@ -217,6 +235,13 @@ function messageNode(message){
   }
   el.append(body,previews);
   return el;
+}
+function playMentionChime(){
+  if(!mentionChime){
+    mentionChime=new Audio('/LockChime.wav');
+    mentionChime.volume=.45;
+  }
+  if(mentionChime.paused)mentionChime.play().catch(()=>{});
 }
 function messages(items,{reset=false,prepend=false}={}){
   const list=$('messages');
@@ -233,6 +258,7 @@ function messages(items,{reset=false,prepend=false}={}){
     fragment.append(messageNode(message));
   }
   const added=fragment.childElementCount>0;
+  if(!reset&&!prepend&&fragment.querySelector('.direct-mention'))playMentionChime();
   if(!reset&&!prepend&&fragment.querySelector('.mention')&&$('toggle-chat').getAttribute('aria-pressed')==='false'&&watch.classList.contains('expanded')){
     $('toggle-chat').textContent='Chat · @';
     $('toggle-chat').classList.add('has-mention');
@@ -304,19 +330,28 @@ function connect(){
       $('welcome').hidden=true;$('room').hidden=false;$('room-code').textContent='#'+roomId.slice(0,6).toUpperCase();setConnected(true,'In room');renderPeople(data.members);messages(data.messages,{reset:true});$('older').hidden=!data.hasOlder;applyState(data.state,true);send({type:'ping',clientTime:Date.now()});
     }else if(data.type==='presence'){host=data.host;renderPeople(data.members);if(host!==self){pendingControl=null;inflight=false;}}
     else if(data.type==='state'){const wasInflight=inflight;inflight=false;const queued=pendingControl;applyState(data.state,!!data.manual||manualSync);manualSync=false;if(wasInflight&&queued){pendingControl=queued;flushControl();}}
-    else if(data.type==='message'){if(joined)messages([data.message]);}
+    else if(data.type==='message'){
+      if(joined&&!messageIds.has(data.message.id)){
+        messages([data.message]);
+        showDanmaku(data.message);
+      }
+    }
     else if(data.type==='chatAccepted'){
-      if(chatPending&&$('message').value===chatPending.text&&draftQuote===chatPending.quote){
-        $('message').value='';
-        setQuote(null);
+      if(chatPending){
+        const {input, text, quote}=chatPending;
+        if(input.value===text&&(input!==$('message')||draftQuote===quote)){
+          input.value='';
+          if(input===$('message'))setQuote(null);
+          else closeDanmakuForm();
+        }
       }
       chatPending=null;
-      $('send-message').disabled=!connected;
+      updateChatButtons();
     }
     else if(data.type==='chatError'){
+      if(chatPending)chatPending.error.textContent=data.message;
       chatPending=null;
-      $('send-message').disabled=!connected;
-      $('chat-error').textContent=data.message;
+      updateChatButtons();
     }
     else if(data.type==='history'){historyPending=false;messages(data.messages,{prepend:true});$('older').disabled=false;$('older').hidden=!data.hasOlder;}
     else if(data.type==='pong'){lastPong=Date.now();const rtt=Date.now()-data.clientTime;if(rtt<5000)serverOffset=data.serverTime+rtt/2-Date.now();}
@@ -327,15 +362,22 @@ function connect(){
 }
 $('entry-form').addEventListener('submit',async event=>{event.preventDefault();$('entry-error').textContent='';$('enter').disabled=true;try{const session=await request('/api/session',{nickname:$('nickname').value});self=session.id;storage.set('nickname',session.nickname);if(!roomId){const room=await request('/api/rooms',{});roomId=room.id;history.pushState(null,'','/room/'+roomId+(location.search.includes('legacy=1')?'?legacy=1':''));}stopped=false;connect();}catch(e){error(e.message);$('enter').disabled=false;}});
 $('video-form').addEventListener('submit',event=>{event.preventDefault();$('room-error').textContent='';if(inflight){toast('Wait for the previous command to finish.');return;}if(state?.video && $('video-url').value.trim()===state.video.url){player.open(state.video);return;}send({type:'video',version:state.version,url:$('video-url').value});});
+function submitChat(input,errorOutput,quote=null){
+  const text=input.value;
+  if(!text.trim()||chatPending||!connected)return;
+  errorOutput.textContent='';
+  if(send({type:'chat',text,quoteId:quote?.id})){
+    chatPending={input,text,quote,error:errorOutput};
+    updateChatButtons();
+  }
+}
 $('chat-form').addEventListener('submit',event=>{
   event.preventDefault();
-  const text=$('message').value;
-  if(!text.trim()||chatPending)return;
-  $('chat-error').textContent='';
-  if(send({type:'chat',text,quoteId:draftQuote?.id})){
-    chatPending={text,quote:draftQuote};
-    $('send-message').disabled=true;
-  }
+  submitChat($('message'),$('chat-error'),draftQuote);
+});
+$('danmaku-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  submitChat($('danmaku-input'),$('danmaku-error'));
 });
 $('message').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('chat-form').requestSubmit();}});
 $('messages').addEventListener('scroll',()=>{if(nearBottom())$('new-messages').hidden=true;});
@@ -347,7 +389,53 @@ $('pause').onclick=()=>queueControl({position:currentPosition(),playing:false});
 $('seek-form').onsubmit=event=>{event.preventDefault();const value=$('seek').value.trim();if(!/^\d+(?::[0-5]\d){0,2}$/.test(value)){error('Enter seconds or a time like 12:30.');return;}const position=value.split(':').reduce((n,p)=>n*60+Number(p),0);queueControl({position,playing:state.playing});};
 $('invite').onclick=async()=>{const link=location.origin+'/room/'+roomId;try{if(!navigator.clipboard?.writeText)throw new Error();await navigator.clipboard.writeText(link);toast('Invite copied.');}catch{$('invite-fallback').hidden=false;$('invite-link').value=link;$('invite-link').focus();$('invite-link').select();}};
 const watch=$('watch-area');
+const danmakuLanes=[...$('danmaku-overlay').children];
+let danmakuEnabled=false;
+let nextDanmakuLane=0;
 let normalChatScroll=0;
+function showDanmaku(message){
+  if(!danmakuEnabled||!message.nickname)return;
+  const line=document.createElement('div');
+  line.className='danmaku-line';
+  const author=document.createElement('strong');
+  author.className='danmaku-author';
+  author.textContent=message.nickname+': ';
+  line.append(author,message.text.replace(/\s+/g,' '));
+  line.addEventListener('animationend',()=>line.remove(),{once:true});
+  const lane=danmakuLanes.find(lane=>!lane.firstElementChild)||danmakuLanes[nextDanmakuLane];
+  lane.replaceChildren(line);
+  nextDanmakuLane=(danmakuLanes.indexOf(lane)+1)%danmakuLanes.length;
+}
+function closeDanmakuForm(){
+  const form=$('danmaku-form');
+  if(form.hidden)return;
+  const hadFocus=form.contains(document.activeElement);
+  form.hidden=true;
+  if(hadFocus)watch.focus({preventScroll:true});
+}
+function openDanmakuForm(){
+  $('danmaku-form').hidden=false;
+  $('danmaku-input').focus({preventScroll:true});
+}
+function setDanmaku(enabled){
+  danmakuEnabled=enabled;
+  watch.classList.toggle('danmaku-active',enabled);
+  $('toggle-danmaku').setAttribute('aria-pressed',String(enabled));
+  $('open-danmaku').hidden=!enabled;
+  if(enabled){
+    watch.classList.remove('show-chat');
+    $('toggle-chat').setAttribute('aria-pressed','false');
+    watch.focus({preventScroll:true});
+  }else{
+    closeDanmakuForm();
+    for(const lane of danmakuLanes)lane.replaceChildren();
+  }
+}
+$('toggle-danmaku').onclick=()=>{
+  if(watch.classList.contains('expanded'))setDanmaku(!danmakuEnabled);
+  else enterFullscreen(true);
+};
+$('open-danmaku').onclick=openDanmakuForm;
 function floatingMessages(){
   const all=[...$('messages').children];
   const userMessages=all.filter(el=>el.classList.contains('message'));
@@ -367,16 +455,38 @@ function expanded(value){
   $('toggle-chat').setAttribute('aria-pressed',String(value));
   clearChatAlert();
   $('fullscreen').querySelector('span').textContent=value?'Exit fullscreen':'Fullscreen';
-  if(!value)$('messages').scrollTop=normalChatScroll;
+  if(!value){setDanmaku(false);$('messages').scrollTop=normalChatScroll;}
 }
-$('fullscreen').onclick=async()=>{if(watch.classList.contains('expanded')){if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen().catch(()=>{});expanded(false);}else{expanded(true);if(watch.requestFullscreen)await watch.requestFullscreen().catch(()=>toast('Player expanded within this browser window.'));}};
+async function enterFullscreen(danmaku=false){
+  expanded(true);
+  if(danmaku)setDanmaku(true);
+  if(watch.requestFullscreen)await watch.requestFullscreen().catch(()=>toast('Player expanded within this browser window.'));
+}
+$('fullscreen').onclick=async()=>{
+  if(watch.classList.contains('expanded')){
+    if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen().catch(()=>{});
+    expanded(false);
+  }else await enterFullscreen();
+};
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)expanded(false);});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.fullscreenElement)expanded(false);});
+document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.isComposing)return;
+  if(event.key==='Escape'){
+    if(!$('danmaku-form').hidden){event.preventDefault();closeDanmakuForm();}
+    else if(!document.fullscreenElement)expanded(false);
+  }
+  if(event.key==='Enter'&&danmakuEnabled&&!event.repeat&&$('danmaku-form').hidden){
+    if(event.target.isContentEditable||event.target.closest('button, input, textarea, select, a, [contenteditable]'))return;
+    event.preventDefault();
+    openDanmakuForm();
+  }
+});
 function clearChatAlert(){
   $('toggle-chat').textContent='Chat';
   $('toggle-chat').classList.remove('has-mention');
 }
 $('toggle-chat').onclick=()=>{
+  if(danmakuEnabled)setDanmaku(false);
   const shown=watch.classList.toggle('show-chat');
   $('toggle-chat').setAttribute('aria-pressed',String(shown));
   if(shown){clearChatAlert();scrollBottom();}

@@ -39,11 +39,11 @@ export async function createApp({dataDir=path.join(root,'data'),grace=60000}={})
         return json(res,404,{error:'Not found.'});
       }
       if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);return res.end();}
-      const assets={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/legacy/app.js':'legacy/app.js','/legacy/':'legacy/index.html','/favicon.svg':'favicon.svg','/fixedsys-excelsior.woff2':'fixedsys-excelsior.woff2','/white-noise.gif':'white-noise.gif','/white-noise.png':'white-noise.png'};
+      const assets={'/':'index.html','/app.js':'app.js','/style.css':'style.css','/legacy/app.js':'legacy/app.js','/legacy/':'legacy/index.html','/favicon.svg':'favicon.svg','/fixedsys-excelsior.woff2':'fixedsys-excelsior.woff2','/white-noise.gif':'white-noise.gif','/white-noise.png':'white-noise.png','/LockChime.wav':'LockChime.wav','/wall.png':'wall.png'};
       let name=/^\/room\/[\w-]{32}$/.test(url.pathname)?'index.html':assets[url.pathname];
       if(name==='index.html'&&url.searchParams.get('legacy')==='1')name='legacy/index.html';
       if(!name){res.writeHead(404);return res.end('Not found');}
-      const file=await readFile(path.join(root,'dist',name));res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2','.gif':'image/gif','.png':'image/png'})[path.extname(name)]);res.setHeader('Cache-Control','no-cache');res.end(req.method==='HEAD'?undefined:file);
+      const file=await readFile(path.join(root,'dist',name));res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2','.gif':'image/gif','.png':'image/png','.wav':'audio/wav'})[path.extname(name)]);res.setHeader('Cache-Control','no-cache');res.end(req.method==='HEAD'?undefined:file);
     }catch(e){json(res,400,{error:e.code==='ENOENT'?'Run npm run build first.':e.message});}
   });
   const wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});

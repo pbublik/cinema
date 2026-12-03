@@ -75,14 +75,22 @@
 body {
   margin: 0;
   min-width: 0;
+  min-height: 100vh;
   background: var(--desktop);
   color: var(--text);
   font: 1rem/1.45 Tahoma, 'Segoe UI', sans-serif;
 }
+:root[data-background='wallpaper'] body {
+  background-image: url('/wall.png');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
 [hidden] { display: none !important; }
 h1, h2, h3, p { margin: 0; }
 a { color: var(--link); }
-button, input, textarea { font: inherit; }
+button, input, textarea, select { font: inherit; }
 button {
   padding: .38rem .65rem;
   border: 1px solid;
@@ -120,7 +128,7 @@ input, textarea {
 }
 textarea { resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--muted); }
-button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
@@ -132,7 +140,7 @@ button.primary:focus-visible { outline: 1px dotted currentColor; outline-offset:
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
-  padding: .65rem max(1rem, (100% - 1430px) / 2);
+  padding: .25rem max(1rem, (100% - 1430px) / 2);
   background: var(--panel);
   border-top: 1px solid var(--edge);
   border-bottom: 1px solid var(--outer);
@@ -149,7 +157,6 @@ button.primary:focus-visible { outline: 1px dotted currentColor; outline-offset:
   letter-spacing: .035em;
   text-decoration: none;
 }
-.brand span { color: var(--link); font-size: 1.4rem; }
 @keyframes brand-travel {
   from { left: 0; transform: translateX(0); }
   to { left: 100%; transform: translateX(-100%); }
@@ -159,10 +166,19 @@ button.primary:focus-visible { outline: 1px dotted currentColor; outline-offset:
   .brand-track .brand:is(:hover, :focus) { animation-play-state: paused; }
 }
 .topbar-actions, .room-actions { display: flex; align-items: center; gap: .8rem; }
-.topbar-actions { margin-inline-start: auto; }
+.topbar-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; }
+.background-picker { display: flex; align-items: center; gap: .35rem; font-size: .875rem; }
+.background-picker select {
+  padding: .16rem .25rem;
+  border: 1px solid;
+  border-color: var(--shadow) var(--edge) var(--edge) var(--shadow);
+  background: var(--surface);
+  color: var(--text);
+}
 .connection { font-size: .875rem; color: var(--muted); }
 .connection.online { color: var(--system); }
 .topbar button, .room-actions { font-size: .875rem; }
+.topbar button { padding: .16rem .55rem; }
 main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 .room-heading {
   display: flex;
@@ -225,8 +241,16 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 }
 .video-form { flex-wrap: nowrap; padding: .4rem; }
 .video-form input { flex: 1; }
-.player-toolbar { padding: .2rem .4rem; }
-.player-toolbar button, .player-toolbar input { padding: .16rem .4rem; }
+.player-toolbar {
+  flex-wrap: nowrap;
+  gap: .3rem;
+  padding: .18rem .3rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.player-toolbar :is(.playback-controls, .screen-actions) { flex: none; flex-wrap: nowrap; gap: .25rem; }
+.player-toolbar button, .player-toolbar input { padding: .16rem .3rem; }
 .screen-actions { margin-inline-start: auto; justify-content: flex-end; }
 .screen {
   position: relative;
@@ -260,6 +284,57 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 #player-mount, #player-mount iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #player-mount:empty { display: none; }
 #player-mount[inert] { pointer-events: none; }
+#danmaku-overlay {
+  position: absolute;
+  inset: .75rem 0 auto;
+  z-index: 1;
+  display: grid;
+  grid-auto-rows: 2rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+#danmaku-overlay > div { position: relative; }
+.danmaku-line {
+  position: absolute;
+  width: max-content;
+  max-width: 90%;
+  padding: .2rem .55rem;
+  overflow: hidden;
+  color: #fff;
+  font: 1rem/1.2 var(--chat-font);
+  text-shadow: -1px -1px #000, 1px -1px #000, -1px 1px #000, 1px 1px #000, 0 2px 3px #000;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: danmaku-scroll 21s linear both;
+}
+.danmaku-author { color: #cee3ff; }
+@keyframes danmaku-scroll {
+  from { left: 100%; transform: translateX(0); }
+  to { left: 0; transform: translateX(-100%); }
+}
+@keyframes danmaku-stay {
+  from, to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .danmaku-line { left: .5rem; animation-name: danmaku-stay; animation-duration: 7s; }
+}
+#danmaku-form {
+  position: absolute;
+  inset: auto .85rem 3.2rem;
+  z-index: 2;
+  width: min(30rem, calc(100% - 1.7rem));
+  margin-inline: auto;
+}
+#danmaku-form input, #danmaku-form button {
+  border: 0;
+  box-shadow: none;
+  background: #10131be8;
+  color: #fff;
+}
+#danmaku-form input { font: 1rem/1.35 var(--chat-font); }
+#danmaku-form input::placeholder { color: #d3d8e6; }
+#danmaku-error:not(:empty) { padding: .25rem .4rem; background: #10131be8; color: #ffaaa9; }
+#toggle-danmaku[aria-pressed='true'] { background: var(--primary); box-shadow: inset 1px 1px var(--shadow); }
 #timeline {
   appearance: none;
   display: block;
@@ -274,19 +349,19 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 #timeline::-webkit-progress-bar { background: var(--surface); }
 #timeline::-webkit-progress-value { background: var(--link); }
 #timeline::-moz-progress-bar { background: var(--link); }
-#seek-form { display: flex; align-items: center; gap: .35rem; }
-#seek { width: 4.7rem; }
-#position { padding: .15rem .35rem; background: var(--surface); color: var(--text); font: .875rem var(--mono); }
-.statusbar {
+#seek-form { display: flex; align-items: center; gap: .25rem; }
+#seek { width: 3.8rem; }
+#position { padding: .15rem .25rem; background: var(--surface); color: var(--text); font: .875rem var(--mono); }
+.player-status {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   gap: .25rem .6rem;
   flex-wrap: wrap;
-  padding: .1rem .4rem;
-  border-top: 1px solid var(--shadow);
-  color: var(--muted);
+  text-align: right;
   font-size: .78rem;
 }
+.player-titlebar h2 { white-space: nowrap; }
 #playback-lock { display: inline-flex; gap: .38rem; align-items: center; }
 .lock-track {
   display: inline-flex;
@@ -429,8 +504,46 @@ body.fullscreen { overflow: hidden; }
 }
 .watch-area.expanded .screen-column { min-height: 0; }
 .watch-area.expanded .screen { flex: 1; min-height: 0; aspect-ratio: auto; }
-.watch-area.expanded .screen-column .titlebar, .watch-area.expanded .video-form { display: none; }
+.watch-area.expanded .video-form, .watch-area.expanded .player-titlebar > :is(img, h2) { display: none; }
+.watch-area.expanded .player-titlebar { min-height: 0; }
 .watch-area.expanded .fullscreen-only { display: inline-block; }
+.watch-area.expanded.danmaku-active,
+.danmaku-active .screen-column {
+  padding: 0;
+  border: 0;
+  background: #000;
+  box-shadow: none;
+}
+.danmaku-active .screen { border: 0; }
+.danmaku-active :is(#timeline, .player-titlebar, .playback-controls, #sync, #playback-lock) { display: none; }
+.danmaku-active .player-toolbar {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0 auto;
+  max-width: 100%;
+  padding: .55rem;
+}
+.danmaku-active .screen-actions button,
+.danmaku-active .screen-actions #toggle-danmaku {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: #fff;
+  text-shadow: 0 1px 4px #000, 0 1px 2px #000;
+}
+.danmaku-active .screen-actions button:hover { text-decoration: underline; }
+.danmaku-active :is(#player-notice, #room-error) {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  max-width: calc(100% - .7rem);
+  padding: .3rem .6rem;
+  background: var(--surface);
+}
+@media (hover: hover) {
+  .danmaku-active .player-toolbar:not(:hover):not(:focus-within) { opacity: 0; }
+}
 .watch-area.expanded .chat { display: none; height: 100%; }
 .watch-area.expanded.show-chat:not(.floating-chat) { grid-template-columns: minmax(0, 1fr) 330px; }
 .watch-area.expanded.show-chat .chat { display: flex; }

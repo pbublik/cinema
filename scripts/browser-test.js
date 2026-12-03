@@ -51,7 +51,8 @@ try{
    assert.equal(await a.evaluate(()=>window.testPlayer.getState()),'paused');
    await hostLock.click();
    assert.equal(await hostFrame.evaluate(frame=>{frame.focus();return document.activeElement===frame;}),true);
-   await c.getByRole('switch',{name:'Playback lock'}).click();
+   assert.equal(await c.locator('#playback-lock').isVisible(),false);
+   assert.equal(await c.locator('#sync-status').evaluate(el=>!!el.closest('.player-titlebar')),true);
    await a.click('#play');for(const page of [a,b,c])await page.waitForFunction(()=>window.testPlayer.getState()==='playing');
    await a.fill('#seek','2:15');await a.locator('#seek-form button').click();for(const page of [a,b,c])await page.waitForFunction(()=>window.testPlayer.getCurrentTime()>=135&&window.testPlayer.getCurrentTime()<140);
    await a.click('#pause');for(const page of [a,b,c])await page.waitForFunction(()=>window.testPlayer.getState()==='paused');
@@ -89,7 +90,11 @@ try{
    await b.waitForFunction(()=>document.querySelector('#connection').textContent==='Connection lost');
    await b.waitForFunction(()=>document.querySelector('#connection').classList.contains('online'));
    await a.click('#toggle-users');
+   await hostLock.click();
    await a.getByRole('button',{name:'Make Борис the host'}).click();await b.waitForFunction(()=>!document.querySelector('#video-url').disabled);await a.waitForFunction(()=>document.querySelector('#video-url').disabled);
+   await a.waitForSelector('#playback-lock',{state:'hidden'});
+   assert.equal(await a.locator('#player-mount').getAttribute('inert'),null);
+   await b.waitForSelector('#playback-lock:visible');
    await b.reload();await b.waitForFunction(()=>!document.querySelector('#video-url').disabled&&document.querySelector('#room').hidden===false);
    await c.setViewportSize({width:390,height:844});assert.equal(await c.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await c.screenshot({path:`test-results/mobile-${name}.png`,fullPage:true});
    await c.click('#fullscreen');assert.equal(await c.locator('#messages .message:visible').count(),3);const mobileChat=await c.locator('#chat').boundingBox();const fullViewport=await c.evaluate(()=>({width:innerWidth,height:innerHeight}));assert.ok(mobileChat.x>=0&&mobileChat.x+mobileChat.width<=fullViewport.width&&mobileChat.y>=0&&mobileChat.y+mobileChat.height<=fullViewport.height,JSON.stringify({mobileChat,fullViewport}));await c.screenshot({path:`test-results/floating-mobile-${name}.png`});await c.click('#fullscreen');
@@ -140,6 +145,40 @@ try{
    await a.waitForFunction(()=>[...document.querySelectorAll('.media-preview img')].filter(image=>image.naturalWidth>0).length===2);
    assert.equal(await a.getByRole('link',{name:'https://example.com/film',exact:true}).getAttribute('rel'),'noopener noreferrer');
    await a.screenshot({path:`test-results/retro-night-${name}.png`,fullPage:true});
+   for(const page of [a,b]){
+    await page.locator('#watch-area').evaluate(el=>{el.requestFullscreen=undefined;});
+    if(page===b)await page.click('#fullscreen');
+    await page.click('#toggle-danmaku');
+    assert.equal(await page.locator('#toggle-danmaku').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#chat').isVisible(),false);
+    assert.equal(await page.locator('#timeline').isVisible(),false);
+    assert.equal(await page.locator('#screen').evaluate(screen=>{
+      const {x,y,width,height}=screen.getBoundingClientRect();
+      return x===0&&y===0&&width===innerWidth&&height===innerHeight&&getComputedStyle(screen).borderTopWidth==='0px';
+    }),true);
+   }
+   await b.emulateMedia({reducedMotion:'reduce'});
+   await a.keyboard.press('Enter');
+   await a.waitForSelector('#danmaku-input');
+   await a.fill('#danmaku-input','Danmaku from the room');
+   await a.locator('#danmaku-input').press('Enter');
+   await a.waitForSelector('#danmaku-form',{state:'hidden'});
+   const line=b.locator('.danmaku-line').filter({hasText:'Аня: Danmaku from the room'});
+   await line.waitFor();
+   assert.equal(await line.evaluate(el=>getComputedStyle(el).animationName),'danmaku-stay');
+   await c.getByText('Danmaku from the room',{exact:true}).waitFor();
+   await b.screenshot({path:`test-results/danmaku-${name}.png`});
+   await line.evaluate(el=>el.getAnimations()[0].finish());
+   await line.waitFor({state:'detached'});
+   await b.click('#open-danmaku');
+   await b.waitForSelector('#danmaku-input');
+   await b.keyboard.press('Escape');
+   await b.waitForSelector('#danmaku-form',{state:'hidden'});
+   await b.click('#toggle-chat');
+   assert.equal(await b.locator('#toggle-danmaku').getAttribute('aria-pressed'),'false');
+   await b.locator('#chat').waitFor();
+   await b.click('#fullscreen');
+   await a.click('#fullscreen');
    const legacy=await contexts[2].newPage();await legacy.goto(base+'/?legacy=1');assert.ok(await legacy.locator('script[src="/legacy/app.js"]').count());await legacy.screenshot({path:`test-results/welcome-${name}.png`,fullPage:true});await legacy.close();
    assert.deepEqual(errors,[]);results.push({browser:name,status:'passed',cases:['3 independent sessions','chat and XSS text','host permissions','play/pause/seek with mock API','local playback lock and remote sync','reload','fullscreen and chat','connection restoration','host transfer','mobile layout','legacy bundle','theme persistence, nick colors, mentions, quote alerts and media previews','English interface, 330px chat, optional user list and idle GIF with reduced-motion fallback'],mockPositionSpread:Math.max(...times)-Math.min(...times)});
   }finally{await browser.close();}
