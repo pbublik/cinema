@@ -1,8 +1,9 @@
 import {build} from 'esbuild';
 import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
+import {wallpapers} from '../public/wallpapers.js';
 await mkdir('dist/legacy',{recursive:true});
-for(const file of ['index.html','style.css','favicon.svg','fixedsys-excelsior.woff2','white-noise.gif','white-noise.png','LockChime.wav','wall.png'])await copyFile(`public/${file}`,`dist/${file}`);
+for(const file of ['index.html','style.css','favicon.svg','fixedsys-excelsior.woff2','white-noise.gif','white-noise.png','LockChime.wav',...wallpapers.map(({file})=>file)])await copyFile(`public/${file}`,`dist/${file}`);
 await build({entryPoints:['public/app.js'],bundle:true,outfile:'dist/app.js',target:['chrome109','firefox115'],minify:true});
 await build({entryPoints:['public/app.js'],bundle:true,outfile:'dist/legacy/app.js',target:['chrome109','firefox115'],minify:true, supported:{'optional-chain':false,'nullish-coalescing':false}});
 const html=await readFile('public/index.html','utf8');

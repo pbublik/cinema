@@ -1,4 +1,5 @@
 import {Player} from './player.js';
+import {wallpapers} from './wallpapers.js';
 const $=id=>document.getElementById(id);
 let roomId=/^\/room\/([\w-]{32})$/.exec(location.pathname)?.[1]||null;
 let self,host,state,socket,reconnectTimer,retry=0,stopped=false,connected=false,serverOffset=0,lastPong=Date.now(),pendingControl=null,inflight=false,controlTimer,toastTimer;
@@ -24,10 +25,20 @@ $('theme').onclick=()=>{
   storage.set('theme',night?'night':'light');
 };
 const backgroundMode=$('background-mode');
-backgroundMode.value=storage.get('background')==='wallpaper'?'wallpaper':'color';
-document.documentElement.dataset.background=backgroundMode.value;
+for(const {id,label} of wallpapers)backgroundMode.add(new Option(label,id));
+backgroundMode.value=storage.get('background')||'color';
+if(!backgroundMode.value)backgroundMode.value='color';
+function applyBackground(){
+  const root=document.documentElement;
+  const wallpaper=wallpapers.find(({id})=>id===backgroundMode.value);
+  root.dataset.background=backgroundMode.value;
+  root.toggleAttribute('data-tiled-wallpaper',Boolean(wallpaper?.tile));
+  if(wallpaper)root.style.setProperty('--wallpaper',`url('/${wallpaper.file}')`);
+  else root.style.removeProperty('--wallpaper');
+}
+applyBackground();
 backgroundMode.addEventListener('change',()=>{
-  document.documentElement.dataset.background=backgroundMode.value;
+  applyBackground();
   storage.set('background',backgroundMode.value);
 });
 const player=new Player({mount:$('player-mount'),onControl:controlFromPlayer,onNotice:notice,onReady:()=>reconcile(true),onAd:ad=>$('sync-status').textContent=ad?'◷ Ad break':'⟳ Syncing',onVideoRejected:()=>{clearTimeout(controlTimer);pendingControl=null;toast('Only the video selected for this room can play here.');}});

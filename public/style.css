@@ -80,12 +80,17 @@ body {
   color: var(--text);
   font: 1rem/1.45 Tahoma, 'Segoe UI', sans-serif;
 }
-:root[data-background='wallpaper'] body {
-  background-image: url('/wall.png');
+:root[data-background] body {
+  background-image: var(--wallpaper, none);
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
   background-attachment: fixed;
+}
+:root[data-tiled-wallpaper] body {
+  background-position: top left;
+  background-size: auto;
+  background-repeat: repeat;
 }
 [hidden] { display: none !important; }
 h1, h2, h3, p { margin: 0; }
