@@ -87,8 +87,12 @@ try{
    const serverRoom=app.rooms.get(new URL(url).pathname.split('/').pop());
    const memberB=[...serverRoom.members.values()].find(m=>m.nickname==='Борис');
    for(const ws of memberB.sockets)ws.terminate();
-   await b.waitForFunction(()=>document.querySelector('#connection').textContent==='Connection lost');
-   await b.waitForFunction(()=>document.querySelector('#connection').classList.contains('online'));
+   await Promise.all([
+     a.waitForFunction(()=>document.querySelector('#online-count').textContent==='2'&&document.querySelectorAll('#people .person').length===2),
+     b.waitForFunction(()=>document.querySelector('#connection').textContent==='Connection lost'&&document.querySelector('#online-count').textContent==='0'&&!document.querySelector('#people .person'))
+   ]);
+   await b.waitForFunction(()=>document.querySelector('#connection').classList.contains('online')&&document.querySelectorAll('#people .person').length===3);
+   await a.waitForFunction(()=>document.querySelectorAll('#people .person').length===3);
    await a.click('#toggle-users');
    await hostLock.click();
    await a.getByRole('button',{name:'Make Борис the host'}).click();await b.waitForFunction(()=>!document.querySelector('#video-url').disabled);await a.waitForFunction(()=>document.querySelector('#video-url').disabled);

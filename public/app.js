@@ -40,7 +40,15 @@ function updateChatButtons(){
   $('send-message').disabled=!connected||!!chatPending;
   $('danmaku-send').disabled=!connected||!!chatPending;
 }
-function setConnected(value,label){connected=value;$('connection').textContent=label;$('connection').classList.toggle('online',value);$('message').disabled=!value;updateChatButtons();updatePermissions();}
+function setConnected(value,label){
+  connected=value;
+  $('connection').textContent=label;
+  $('connection').classList.toggle('online',value);
+  $('message').disabled=!value;
+  updateChatButtons();
+  if(value)updatePermissions();
+  else renderPeople([]);
+}
 function updatePermissions(){
   const isHost=!!self&&host===self;
   if(!isHost&&playbackLocked)setPlaybackLock(false);
@@ -83,17 +91,18 @@ function insertMention(nickname){
   input.focus();
 }
 function renderPeople(members){
-  const ownName=members.find(member=>member.id===self)?.nickname;
+  const onlineMembers=members.filter(member=>member.online);
+  const ownName=onlineMembers.find(member=>member.id===self)?.nickname;
   if(ownName){
     const escaped=ownName.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
     mentionPattern=new RegExp('(^|[^\\p{L}\\p{N}_@])@'+escaped+'(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}_])','iu');
   }
   const list=$('people');
   const rows=document.createDocumentFragment();
-  $('online-count').textContent=members.filter(member=>member.online).length;
-  for(const member of members){
+  $('online-count').textContent=onlineMembers.length;
+  for(const member of onlineMembers){
     const el=document.createElement('div');
-    el.className='person'+(!member.online?' offline':'');
+    el.className='person';
     const name=document.createElement(member.id===self?'span':'button');
     name.textContent=member.nickname;
     paintNick(name,member.id);
@@ -104,8 +113,7 @@ function renderPeople(members){
     }
     if(member.host)name.setAttribute('data-host','');
     el.append(name);
-    if(!member.online)el.title='Offline';
-    if(host===self&&member.id!==self&&member.online){
+    if(host===self&&member.id!==self){
       const transfer=document.createElement('button');
       transfer.type='button';
       transfer.className='transfer';

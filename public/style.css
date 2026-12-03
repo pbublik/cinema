@@ -400,7 +400,6 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 .pane-label { padding: .35rem; border-bottom: 1px solid var(--line); font-size: .82rem; font-weight: 700; }
 .people { padding: .2rem .25rem; }
 .person { display: flex; align-items: start; gap: .1rem; font: 1rem/1.35 var(--chat-font); font-synthesis: none; }
-.person.offline { opacity: .65; }
 .person .nick {
   display: block;
   padding: .18rem .12rem;
