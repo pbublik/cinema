@@ -604,11 +604,17 @@ body.fullscreen { overflow: hidden; }
 #hide-mini-chat { display: none; }
 .watch-area.expanded.floating-chat #hide-mini-chat { display: inline-block; }
 .floating-chat .chat-layout.show-users { grid-template-columns: minmax(0,1fr); }
-.floating-chat .nick-list, .floating-chat #toggle-users, .floating-chat #older, .floating-chat #new-messages { display: none; }
+.floating-chat .nick-list, .floating-chat #toggle-users { display: none; }
 .floating-chat #chat-mode { margin-left: auto; }
-.floating-chat .messages > :not(.float-visible), .floating-chat .message blockquote { display: none; }
+.floating-chat .messages {
+  max-height: min(8.5rem, 24vh);
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffffa8 transparent;
+}
+.floating-chat .message blockquote { display: none; }
 .floating-chat .media-preview { width: min(5rem, 100%); height: 3rem; }
-.floating-chat .message p { max-height: 2.96em; overflow: hidden; }
 .floating-chat .chat .chat-form textarea { height: 2.4rem; resize: none; border-bottom: 1px solid #fff9; }
 
 @media (min-width: 761px) and (max-width: 1050px) {

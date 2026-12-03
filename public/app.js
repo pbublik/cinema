@@ -146,7 +146,11 @@ function renderPeople(members){
   list.replaceChildren(rows);
   updatePermissions();
 }
-function nearBottom(){const el=$('messages');return el.scrollHeight-el.scrollTop-el.clientHeight<65;}
+function nearBottom(){
+  const el=$('messages');
+  const threshold=watch.classList.contains('floating-chat')?16:65;
+  return el.scrollHeight-el.scrollTop-el.clientHeight<threshold;
+}
 function scrollBottom(){$('messages').scrollTop=$('messages').scrollHeight;$('new-messages').hidden=true;}
 $('toggle-users').onclick=()=>{
   const atBottom=nearBottom();
@@ -531,16 +535,9 @@ $('toggle-danmaku').onclick=()=>{
   else enterFullscreen(true);
 };
 $('open-danmaku').onclick=openDanmakuForm;
-function floatingMessages(){
-  const all=[...$('messages').children];
-  const userMessages=all.filter(el=>el.classList.contains('message'));
-  const recent=(userMessages.length?userMessages:all).slice(-3);
-  for(const el of all)el.classList.toggle('float-visible',recent.includes(el));
-}
 function chatMode(floating){
   watch.classList.toggle('floating-chat',floating);
   $('chat-mode').textContent=floating?'Full chat':'Mini chat';
-  floatingMessages();
   if(floating)scrollBottom();
 }
 function expanded(value){
@@ -603,8 +600,6 @@ $('hide-mini-chat').onclick=()=>{
   watch.focus({preventScroll:true});
 };
 $('chat-mode').onclick=()=>chatMode(!watch.classList.contains('floating-chat'));
-// Update only chat classes; the player and its connection are never recreated.
-new MutationObserver(()=>{if(watch.classList.contains('floating-chat')){floatingMessages();scrollBottom();}}).observe($('messages'),{childList:true});
 window.addEventListener('online',()=>{if(!connected&&roomId&&!stopped){socket?.close();clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,100);}});
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(reconnectTimer);socket?.close();player.destroy();});
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});

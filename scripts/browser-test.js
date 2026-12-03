@@ -77,7 +77,7 @@ try{
    assert.equal(await hostLock.getAttribute('aria-checked'),'true');
    assert.equal(await a.locator('#chat').isVisible(),true);assert.equal(await a.locator('#messages .message:visible').count(),3);
    const overlay=await a.locator('#chat').boundingBox(),screen=await a.locator('#screen').boundingBox();assert.ok(overlay.x>screen.x&&overlay.y>screen.y&&screen.width>1200);
-   await a.fill('#message','Ответ из мини-чата');await a.click('#send-message');await b.getByText('Ответ из мини-чата',{exact:true}).waitFor();assert.equal(await a.locator('#messages .message:visible').count(),3);
+   await a.fill('#message','Ответ из мини-чата');await a.click('#send-message');await b.getByText('Ответ из мини-чата',{exact:true}).waitFor();assert.equal(await a.locator('#messages .message:visible').count(),4);
    await a.screenshot({path:`test-results/floating-chat-${name}.png`});
    await a.click('#chat-mode');assert.ok(await a.locator('#watch-area').evaluate(el=>!el.classList.contains('floating-chat')));assert.equal(await a.locator('#messages .message:visible').count(),4);
    await a.click('#chat-mode');await a.click('#toggle-chat');assert.equal(await a.locator('#chat').isVisible(),false);await a.click('#toggle-chat');assert.equal(await a.locator('#chat').isVisible(),true);
@@ -101,7 +101,7 @@ try{
    await b.waitForSelector('#playback-lock:visible');
    await b.reload();await b.waitForFunction(()=>!document.querySelector('#video-url').disabled&&document.querySelector('#room').hidden===false);
    await c.setViewportSize({width:390,height:844});assert.equal(await c.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await c.screenshot({path:`test-results/mobile-${name}.png`,fullPage:true});
-   await c.click('#fullscreen');assert.equal(await c.locator('#messages .message:visible').count(),3);const mobileChat=await c.locator('#chat').boundingBox();const fullViewport=await c.evaluate(()=>({width:innerWidth,height:innerHeight}));assert.ok(mobileChat.x>=0&&mobileChat.x+mobileChat.width<=fullViewport.width&&mobileChat.y>=0&&mobileChat.y+mobileChat.height<=fullViewport.height,JSON.stringify({mobileChat,fullViewport}));await c.screenshot({path:`test-results/floating-mobile-${name}.png`});await c.click('#fullscreen');
+   await c.click('#fullscreen');assert.equal(await c.locator('#messages .message:visible').count(),4);const mobileChat=await c.locator('#chat').boundingBox();const fullViewport=await c.evaluate(()=>({width:innerWidth,height:innerHeight}));assert.ok(mobileChat.x>=0&&mobileChat.x+mobileChat.width<=fullViewport.width&&mobileChat.y>=0&&mobileChat.y+mobileChat.height<=fullViewport.height,JSON.stringify({mobileChat,fullViewport}));await c.screenshot({path:`test-results/floating-mobile-${name}.png`});await c.click('#fullscreen');
    for(let i=0;i<75;i++)app.rooms.message(serverRoom,'Системное сообщение '+i,null);
    await c.reload();
    await c.waitForSelector('#older:not([hidden])');
