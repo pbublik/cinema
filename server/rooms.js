@@ -50,6 +50,20 @@ export class Rooms {
     if(quote)message.quote=quote;
     room.messages.push(message);room.messages=room.messages.slice(-200);this.broadcast(room,{type:'message',message});this.changed();return message;
   }
+  deleteMessage(room,member,id) {
+    if(!Number.isSafeInteger(id)||id<1)throw new Error('Invalid message.');
+    const index=room.messages.findIndex(message=>message.id===id);
+    if(index===-1)return;
+    const {userId}=room.messages[index];
+    if(!userId||(userId!==member.id&&room.host!==member.id))throw new Error('You cannot delete this message.');
+
+    room.messages.splice(index,1);
+    for(const message of room.messages){
+      if(message.quote?.id===id)delete message.quote;
+    }
+    this.broadcast(room,{type:'messageDeleted',id});
+    this.changed();
+  }
   broadcast(room,data) { for(const m of room.members.values()) for(const socket of m.sockets) { if(socket.readyState===1) {if(socket.bufferedAmount>1024*1024) socket.close(1013,'Slow connection'); else socket.send(JSON.stringify(data));} } }
   people(room) {return [...room.members.values()].map(m=>({id:m.id,nickname:m.nickname,online:m.sockets.size>0,host:m.id===room.host}));}
   presence(room) {this.broadcast(room,{type:'presence',host:room.host,members:this.people(room)});}

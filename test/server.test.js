@@ -17,18 +17,39 @@ test('real HTTP and WebSocket: three sessions, broadcast, version control, recon
   assert.equal(source.text,'<img src=x onerror=alert(1)>');
   await a.wait('chatAccepted');
   b.ws.send(JSON.stringify({type:'chat',text:'Ответ',quoteId:source.id,quote:{nickname:'Подмена'}}));
+  let replyId;
   for(const p of [a,b,c]){
     const reply=(await p.wait('message',m=>m.message.text==='Ответ')).message;
+    replyId=reply.id;
     assert.deepEqual(reply.quote,{id:source.id,userId:source.userId,nickname:source.nickname,text:source.text});
   }
   await b.wait('chatAccepted');
   b.ws.send(JSON.stringify({type:'chat',text:'Недоступная цитата',quoteId:9999}));
   assert.match((await b.wait('chatError')).message,/quote is no longer available/);
+  const remove=(client,id)=>client.ws.send(JSON.stringify({type:'deleteMessage',id}));
+  remove(c,source.id);
+  assert.match((await c.wait('chatDeleteError')).message,/cannot delete/);
+  const systemId=app.rooms.get(room.id).messages.find(message=>!message.userId).id;
+  remove(a,systemId);
+  assert.match((await a.wait('chatDeleteError')).message,/cannot delete/);
+  remove(a,source.id);
+  for(const p of [a,b,c])assert.equal((await p.wait('messageDeleted')).id,source.id);
+  b.ws.send(JSON.stringify({type:'history',before:replyId+1}));
+  const {messages}=await b.wait('history');
+  assert.ok(!messages.some(message=>message.id===source.id));
+  assert.equal(messages.find(message=>message.id===replyId).quote,undefined);
+  b.ws.send(JSON.stringify({type:'chat',text:'Удалю сам'}));
+  const ownId=(await b.wait('message',m=>m.message.text==='Удалю сам')).message.id;
+  remove(b,ownId);
+  for(const p of [a,b,c])assert.equal((await p.wait('messageDeleted')).id,ownId);
+  remove(a,replyId);
+  for(const p of [a,b,c])assert.equal((await p.wait('messageDeleted')).id,replyId);
   b.ws.send(JSON.stringify({type:'video',version:0,url:'https://vk.com/video-1_2'}));assert.match((await b.wait('error')).message,/Only the host/);
   a.ws.send(JSON.stringify({type:'video',version:0,url:'https://vk.com/video-1_2'}));for(const p of [a,b,c])assert.equal((await p.wait('state')).state.version,1);
   a.ws.send(JSON.stringify({type:'control',version:1,position:120,playing:true}));for(const p of [a,b,c])assert.equal((await p.wait('state')).state.position,120);
   a.ws.send(JSON.stringify({type:'control',version:1,position:0,playing:false}));assert.equal((await a.wait('error')).stale,true);
   a.ws.close();await new Promise(r=>a.ws.once('close',r));const returned=await connect(users[0]);assert.equal(returned.snapshot.host,users[0].id);assert.equal(returned.snapshot.state.playing,true);
+  assert.ok(!returned.snapshot.messages.some(message=>[source.id,replyId,ownId].includes(message.id)));
   const denied=await fetch(base+'/api/rooms',{method:'POST',headers:{cookie:users[0].cookie,origin:'https://evil.invalid'}});assert.equal(denied.status,403);
  }finally{for(const ws of clients)ws.terminate();await app.close();}
 });

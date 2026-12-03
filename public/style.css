@@ -412,7 +412,7 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
   overflow-wrap: anywhere;
   text-align: left;
 }
-.person button.nick, .person .transfer, .cite {
+.person button.nick, .person .transfer, .cite, .message-delete {
   border: 0;
   box-shadow: none;
   background: transparent;
@@ -435,16 +435,19 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 .message, .system-message { padding: .3rem .35rem; }
 .message { border-bottom: 1px solid var(--line); }
 .message header { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .42rem; }
-.message time, .cite { color: var(--muted); }
-.cite {
+.message time, .cite, .message-delete { color: var(--muted); }
+.cite, .message-delete {
   display: inline-grid;
   place-items: center;
   min-width: 1.65rem;
   min-height: 1.4rem;
-  margin-left: auto;
   padding: 0 .25rem;
   font: 1rem/1 'Segoe UI Symbol', Georgia, serif;
 }
+.cite { margin-left: auto; }
+.message-delete { display: none; }
+#messages[data-connected][data-can-moderate] .message-delete,
+#messages[data-connected] .message[data-own-message] .message-delete { display: inline-grid; }
 .message p { white-space: pre-wrap; }
 .message blockquote, .quote-draft {
   margin: .2rem 0;

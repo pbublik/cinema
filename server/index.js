@@ -66,6 +66,10 @@ export async function createApp({dataDir=path.join(root,'data'),grace=60000}={})
           try{rooms.message(room,data.text,member,data.quoteId);ws.send(JSON.stringify({type:'chatAccepted'}));}
           catch(error){ws.send(JSON.stringify({type:'chatError',message:error.message}));}
         }
+        else if(data.type==='deleteMessage'){
+          try{rooms.deleteMessage(room,member,data.id);}
+          catch(error){ws.send(JSON.stringify({type:'chatDeleteError',message:error.message}));}
+        }
         else if(data.type==='history'){const messages=room.messages.filter(m=>m.id<Number(data.before)).slice(-50);ws.send(JSON.stringify({type:'history',messages,hasOlder:!!messages.length&&room.messages[0].id<messages[0].id}));}
         else rooms.command(room,member,data);
       }catch(e){ws.send(JSON.stringify({type:'error',message:e.message,join:!room,stale:!!e.stale}));if(e.stale&&room)ws.send(JSON.stringify({type:'state',state:room.state,serverTime:Date.now(),manual:true}));}

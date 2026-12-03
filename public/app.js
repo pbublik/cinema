@@ -62,6 +62,8 @@ function setConnected(value,label){
 }
 function updatePermissions(){
   const isHost=!!self&&host===self;
+  $('messages').toggleAttribute('data-can-moderate',isHost);
+  $('messages').toggleAttribute('data-connected',connected);
   if(!isHost&&playbackLocked)setPlaybackLock(false);
   const canControl=connected&&isHost&&!playbackLocked;
   for(const id of ['video-url','open-video','play','pause','seek'])$(id).disabled=!canControl;
@@ -216,6 +218,7 @@ function messageNode(message){
     return el;
   }
   el.className='message';
+  el.toggleAttribute('data-own-message',message.userId===self);
   const header=document.createElement('header');
   const name=document.createElement('span');
   const time=document.createElement('time');
@@ -236,10 +239,18 @@ function messageNode(message){
     setQuote(message);
     $('message').focus();
   };
-  header.append(time,name,cite);
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.className='message-delete';
+  remove.textContent='×';
+  remove.title='Delete message';
+  remove.setAttribute('aria-label','Delete message from '+message.nickname);
+  remove.onclick=()=>{if(connected)send({type:'deleteMessage',id:message.id});};
+  header.append(time,name,cite,remove);
   el.append(header);
   if(message.quote){
     const quote=document.createElement('blockquote');
+    quote.dataset.quoteId=message.quote.id;
     quote.textContent=quoteExcerpt(message.quote);
     el.append(quote);
   }
@@ -255,6 +266,22 @@ function messageNode(message){
   el.append(body,previews);
   return el;
 }
+function removeMessage(id){
+  if(!Number.isSafeInteger(id))return;
+  const list=$('messages');
+  list.querySelector(`[data-id="${id}"]`)?.remove();
+  messageIds.delete(id);
+  for(const quote of list.querySelectorAll(`[data-quote-id="${id}"]`)){
+    const message=quote.parentElement;
+    quote.remove();
+    if(!message.classList.contains('direct-mention')){
+      message.classList.remove('mention');
+      message.querySelector('.mention-label')?.remove();
+    }
+  }
+  if(draftQuote?.id===id)setQuote(null);
+  $('danmaku-overlay').querySelector(`[data-message-id="${id}"]`)?.remove();
+}
 function playMentionChime(){
   if(!mentionChime){
     mentionChime=new Audio('/LockChime.wav');
@@ -267,6 +294,7 @@ function messages(items,{reset=false,prepend=false}={}){
   const atBottom=nearBottom(),height=list.scrollHeight,top=list.scrollTop;
   if(reset){
     list.replaceChildren();
+    for(const lane of danmakuLanes)lane.replaceChildren();
     messageIds.clear();
     oldest=null;
   }
@@ -355,6 +383,8 @@ function connect(){
         showDanmaku(data.message);
       }
     }
+    else if(data.type==='messageDeleted')removeMessage(data.id);
+    else if(data.type==='chatDeleteError')toast(data.message);
     else if(data.type==='chatAccepted'){
       if(chatPending){
         const {input, text, quote}=chatPending;
@@ -416,6 +446,7 @@ function showDanmaku(message){
   if(!danmakuEnabled||!message.nickname)return;
   const line=document.createElement('div');
   line.className='danmaku-line';
+  line.dataset.messageId=message.id;
   const author=document.createElement('strong');
   author.className='danmaku-author';
   author.textContent=message.nickname+': ';
