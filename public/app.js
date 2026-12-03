@@ -103,6 +103,18 @@ function insertMention(nickname){
   input.setRangeText(mention,start,end,'end');
   input.focus();
 }
+function chatNick(userId,nickname){
+  const name=document.createElement(userId===self?'span':'button');
+  name.textContent=nickname;
+  paintNick(name,userId);
+  if(userId!==self){
+    name.type='button';
+    name.title='Mention '+nickname;
+    name.setAttribute('aria-label',name.title);
+    name.onclick=()=>insertMention(nickname);
+  }
+  return name;
+}
 function renderPeople(members){
   const onlineMembers=members.filter(member=>member.online);
   const ownName=onlineMembers.find(member=>member.id===self)?.nickname;
@@ -116,14 +128,7 @@ function renderPeople(members){
   for(const member of onlineMembers){
     const el=document.createElement('div');
     el.className='person';
-    const name=document.createElement(member.id===self?'span':'button');
-    name.textContent=member.nickname;
-    paintNick(name,member.id);
-    if(member.id!==self){
-      name.type='button';
-      name.title='Mention '+member.nickname;
-      name.onclick=()=>insertMention(member.nickname);
-    }
+    const name=chatNick(member.id,member.nickname);
     if(member.host)name.setAttribute('data-host','');
     el.append(name);
     if(host===self&&member.id!==self){
@@ -244,11 +249,9 @@ function messageNode(message){
   el.className='message';
   el.toggleAttribute('data-own-message',message.userId===self);
   const header=document.createElement('header');
-  const name=document.createElement('span');
+  const name=chatNick(message.userId,message.nickname);
   const time=document.createElement('time');
   const body=document.createElement('p');
-  name.textContent=message.nickname;
-  paintNick(name,message.userId);
   const date=new Date(message.time);
   time.dateTime=date.toISOString();
   time.textContent='['+chatTime.format(date)+']';
@@ -466,6 +469,24 @@ const danmakuLanes=[...$('danmaku-overlay').children];
 let danmakuEnabled=false;
 let nextDanmakuLane=0;
 let normalChatScroll=0;
+let fullscreenControlsTimer;
+const fullscreenControlsDelay=3000;
+function hideFullscreenControls(){
+  if(watch.querySelector(':is(input, textarea, select, [contenteditable="true"]):focus, :is(button, a):focus-visible')){
+    fullscreenControlsTimer=setTimeout(hideFullscreenControls,fullscreenControlsDelay);
+    return;
+  }
+  watch.classList.add('controls-hidden');
+}
+function showFullscreenControls(){
+  if(!watch.classList.contains('expanded'))return;
+  watch.classList.remove('controls-hidden');
+  clearTimeout(fullscreenControlsTimer);
+  fullscreenControlsTimer=setTimeout(hideFullscreenControls,fullscreenControlsDelay);
+}
+watch.addEventListener('pointermove',showFullscreenControls);
+watch.addEventListener('pointerdown',showFullscreenControls);
+watch.addEventListener('focusin',showFullscreenControls);
 function showDanmaku(message){
   if(!danmakuEnabled||!message.nickname)return;
   const line=document.createElement('div');
@@ -529,7 +550,15 @@ function expanded(value){
   $('toggle-chat').setAttribute('aria-pressed',String(value));
   clearChatAlert();
   $('fullscreen').querySelector('span').textContent=value?'Exit fullscreen':'Fullscreen';
-  if(!value){setDanmaku(false);$('messages').scrollTop=normalChatScroll;}
+  if(value){
+    watch.focus({preventScroll:true});
+    showFullscreenControls();
+  }else{
+    clearTimeout(fullscreenControlsTimer);
+    watch.classList.remove('controls-hidden');
+    setDanmaku(false);
+    $('messages').scrollTop=normalChatScroll;
+  }
 }
 async function enterFullscreen(danmaku=false){
   expanded(true);
@@ -545,6 +574,7 @@ $('fullscreen').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)expanded(false);});
 document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.isComposing)return;
+  showFullscreenControls();
   if(event.key==='Escape'){
     if(!$('danmaku-form').hidden){event.preventDefault();closeDanmakuForm();}
     else if(!document.fullscreenElement)expanded(false);

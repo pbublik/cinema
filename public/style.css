@@ -412,7 +412,7 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
   overflow-wrap: anywhere;
   text-align: left;
 }
-.person button.nick, .person .transfer, .cite, .message-delete {
+button.nick, .person .transfer, .cite, .message-delete {
   border: 0;
   box-shadow: none;
   background: transparent;
@@ -435,6 +435,8 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 .message, .system-message { padding: .3rem .35rem; }
 .message { border-bottom: 1px solid var(--line); }
 .message header { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .42rem; }
+.message button.nick { padding: 0; text-align: left; }
+.message button.nick:hover { text-decoration: underline; }
 .message time, .cite, .message-delete { color: var(--muted); }
 .cite, .message-delete {
   display: inline-grid;
@@ -516,14 +518,24 @@ body.fullscreen { overflow: hidden; }
 .watch-area.expanded .player-titlebar { min-height: 0; }
 .watch-area.expanded .fullscreen-only { display: inline-block; }
 .watch-area.expanded.danmaku-active,
-.danmaku-active .screen-column {
+.watch-area.expanded.controls-hidden,
+.danmaku-active .screen-column,
+.controls-hidden .screen-column {
   padding: 0;
   border: 0;
   background: #000;
   box-shadow: none;
 }
-.danmaku-active .screen { border: 0; }
+.danmaku-active .screen, .controls-hidden .screen { border: 0; }
 .danmaku-active :is(#timeline, .player-titlebar, .playback-controls, #sync, #playback-lock) { display: none; }
+.controls-hidden :is(#timeline, .player-titlebar, .player-toolbar, #player-notice, #room-error) { display: none; }
+.fullscreen-wake { display: none; }
+.watch-area.expanded.controls-hidden .fullscreen-wake {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
 .danmaku-active .player-toolbar {
   position: absolute;
   z-index: 3;
@@ -549,13 +561,14 @@ body.fullscreen { overflow: hidden; }
   padding: .3rem .6rem;
   background: var(--surface);
 }
-@media (hover: hover) {
-  .danmaku-active .player-toolbar:not(:hover):not(:focus-within) { opacity: 0; }
-}
 .watch-area.expanded .chat { display: none; height: 100%; }
-.watch-area.expanded.show-chat:not(.floating-chat) { grid-template-columns: minmax(0, 1fr) 330px; }
-.watch-area.expanded.show-chat .chat { display: flex; }
+.watch-area.expanded.show-chat:not(.floating-chat, .controls-hidden) { grid-template-columns: minmax(0, 1fr) 330px; }
+.watch-area.expanded.show-chat:not(.controls-hidden) .chat { display: flex; }
 .watch-area.expanded.floating-chat .chat {
+  --mini-chat-surface: #f6f7edc9;
+  --mini-chat-panel: #d7d4ca60;
+  --mini-chat-title-start: #07165ecc;
+  --mini-chat-title-end: #2088c3cc;
   position: absolute;
   z-index: 2;
   right: 1rem;
@@ -563,7 +576,20 @@ body.fullscreen { overflow: hidden; }
   width: min(26rem, calc(100% - 2rem));
   height: auto;
   max-height: min(24rem, calc(100% - var(--mini-chat-inset, 4.5rem) - .5rem));
+  border-color: #ffffff60;
+  background: var(--mini-chat-panel);
+  box-shadow: none;
 }
+:root[data-theme='night'] .watch-area.expanded.floating-chat .chat {
+  --mini-chat-surface: #1d2032d6;
+  --mini-chat-panel: #31334860;
+  --mini-chat-title-start: #171d54cc;
+  --mini-chat-title-end: #28618ccc;
+}
+.floating-chat .chat-titlebar {
+  background: linear-gradient(90deg, var(--mini-chat-title-start), var(--mini-chat-title-end));
+}
+.floating-chat .chat-history, .floating-chat .chat-form textarea { background: var(--mini-chat-surface); }
 .floating-chat .chat-layout.show-users { grid-template-columns: minmax(0,1fr); }
 .floating-chat .nick-list, .floating-chat #toggle-users, .floating-chat #older, .floating-chat #new-messages { display: none; }
 .floating-chat #chat-mode { margin-left: auto; }
@@ -581,7 +607,7 @@ body.fullscreen { overflow: hidden; }
 @media (max-width: 760px) {
   .watch-area { grid-template-columns: minmax(0, 1fr); }
   .chat { height: 28rem; }
-  .watch-area.expanded.show-chat:not(.floating-chat) {
+  .watch-area.expanded.show-chat:not(.floating-chat, .controls-hidden) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 42%);
   }
