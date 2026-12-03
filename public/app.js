@@ -473,24 +473,13 @@ const danmakuLanes=[...$('danmaku-overlay').children];
 let danmakuEnabled=false;
 let nextDanmakuLane=0;
 let normalChatScroll=0;
-let fullscreenControlsTimer;
-const fullscreenControlsDelay=3000;
-function hideFullscreenControls(){
-  if(watch.querySelector(':is(input, textarea, select, [contenteditable="true"]):focus, :is(button, a):focus-visible')){
-    fullscreenControlsTimer=setTimeout(hideFullscreenControls,fullscreenControlsDelay);
-    return;
-  }
-  watch.classList.add('controls-hidden');
+const fullscreenControlsToggle=$('toggle-fullscreen-controls');
+function setFullscreenControls(visible){
+  watch.classList.toggle('controls-hidden',!visible);
+  fullscreenControlsToggle.setAttribute('aria-expanded',String(visible));
+  fullscreenControlsToggle.textContent=visible?'Hide controls':'Show controls';
 }
-function showFullscreenControls(){
-  if(!watch.classList.contains('expanded'))return;
-  watch.classList.remove('controls-hidden');
-  clearTimeout(fullscreenControlsTimer);
-  fullscreenControlsTimer=setTimeout(hideFullscreenControls,fullscreenControlsDelay);
-}
-watch.addEventListener('pointermove',showFullscreenControls);
-watch.addEventListener('pointerdown',showFullscreenControls);
-watch.addEventListener('focusin',showFullscreenControls);
+fullscreenControlsToggle.onclick=()=>setFullscreenControls(watch.classList.contains('controls-hidden'));
 function showDanmaku(message){
   if(!danmakuEnabled||!message.nickname)return;
   const line=document.createElement('div');
@@ -549,10 +538,8 @@ function expanded(value){
   $('fullscreen').querySelector('span').textContent=value?'Exit fullscreen':'Fullscreen';
   if(value){
     watch.focus({preventScroll:true});
-    showFullscreenControls();
   }else{
-    clearTimeout(fullscreenControlsTimer);
-    watch.classList.remove('controls-hidden');
+    setFullscreenControls(true);
     setDanmaku(false);
     $('messages').scrollTop=normalChatScroll;
   }
@@ -571,7 +558,6 @@ $('fullscreen').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)expanded(false);});
 document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.isComposing)return;
-  showFullscreenControls();
   if(event.key==='Escape'){
     if(!$('danmaku-form').hidden){event.preventDefault();closeDanmakuForm();}
     else if(!document.fullscreenElement)expanded(false);

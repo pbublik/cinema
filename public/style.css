@@ -533,13 +533,19 @@ body.fullscreen { overflow: hidden; }
 .danmaku-active .screen, .controls-hidden .screen { border: 0; }
 .danmaku-active :is(#timeline, .player-titlebar, .playback-controls, #sync, #playback-lock) { display: none; }
 .controls-hidden :is(#timeline, .player-titlebar, .player-toolbar, #player-notice, #room-error) { display: none; }
-.fullscreen-wake { display: none; }
-.watch-area.expanded.controls-hidden .fullscreen-wake {
-  display: block;
+#toggle-fullscreen-controls {
   position: absolute;
-  inset: 0;
+  top: .45rem;
+  right: .45rem;
   z-index: 2;
+  padding: .3rem .55rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  text-shadow: -1px -1px #000, 1px -1px #000, -1px 1px #000, 1px 1px #000, 0 2px 3px #000;
 }
+#toggle-fullscreen-controls:hover { text-decoration: underline; }
 .danmaku-active .player-toolbar {
   position: absolute;
   z-index: 3;

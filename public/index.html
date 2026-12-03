@@ -81,7 +81,7 @@
             <div id="danmaku-overlay" aria-hidden="true">
               <div></div><div></div><div></div><div></div>
             </div>
-            <div class="fullscreen-wake" aria-hidden="true"></div>
+            <button id="toggle-fullscreen-controls" class="fullscreen-only" type="button" aria-controls="player-toolbar" aria-expanded="true">Hide controls</button>
             <form id="danmaku-form" hidden>
               <label class="sr-only" for="danmaku-input">Danmaku message</label>
               <div class="compose">
@@ -93,7 +93,7 @@
           </div>
           <progress id="timeline" value="0" max="1" aria-label="Playback position"></progress>
           <div id="player-notice" class="notice" role="status" hidden></div>
-          <div class="player-toolbar">
+          <div id="player-toolbar" class="player-toolbar">
             <div class="playback-controls" id="playback-controls" hidden>
               <button id="play" type="button" title="Resume playback for everyone">▶ Play</button>
               <button id="pause" type="button" title="Pause playback for everyone">Ⅱ Pause</button>
