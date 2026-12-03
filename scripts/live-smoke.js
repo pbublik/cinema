@@ -10,7 +10,7 @@ try {
  await page.goto(`http://127.0.0.1:${app.server.address().port}`);
  await page.fill('#nickname','Проверка VK'); await page.click('#enter'); await page.waitForSelector('#room:not([hidden])');
  await page.fill('#video-url','https://vk.ru/video_ext.php?oid=-121898133&id=456247731&hash=01643e57e4a2f464');await page.click('#open-video');
- await page.waitForFunction(()=>document.querySelector('#player-notice').textContent.includes('не подтвердил'),null,{timeout:40000});
+ await page.waitForFunction(()=>document.querySelector('#player-notice').textContent.includes('did not report that it was ready'),null,{timeout:40000});
  await page.fill('#message','Чат работает при недоступном видео');await page.press('#message','Enter');await page.getByText('Чат работает при недоступном видео',{exact:true}).waitFor();
  await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/live-app.png',fullPage:true});
  const result={notice:await page.locator('#player-notice').textContent(),chatWorks:true,errors};
