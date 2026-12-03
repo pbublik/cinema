@@ -589,11 +589,18 @@ function clearChatAlert(){
   $('toggle-chat').textContent='Chat';
   $('toggle-chat').classList.remove('has-mention');
 }
-$('toggle-chat').onclick=()=>{
-  if(danmakuEnabled)setDanmaku(false);
-  const shown=watch.classList.toggle('show-chat');
+function setFullscreenChat(shown){
+  watch.classList.toggle('show-chat',shown);
   $('toggle-chat').setAttribute('aria-pressed',String(shown));
   if(shown){clearChatAlert();scrollBottom();}
+}
+$('toggle-chat').onclick=()=>{
+  if(danmakuEnabled)setDanmaku(false);
+  setFullscreenChat(!watch.classList.contains('show-chat'));
+};
+$('hide-mini-chat').onclick=()=>{
+  setFullscreenChat(false);
+  watch.focus({preventScroll:true});
 };
 $('chat-mode').onclick=()=>chatMode(!watch.classList.contains('floating-chat'));
 // Update only chat classes; the player and its connection are never recreated.
