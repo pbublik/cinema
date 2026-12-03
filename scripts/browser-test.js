@@ -147,6 +147,10 @@ try{
    await c.fill('#message',`Кадр ${photo}, реакция ${gif} и https://example.com/film.`);
    await c.click('#send-message');
    await a.waitForFunction(()=>[...document.querySelectorAll('.media-preview img')].filter(image=>image.naturalWidth>0).length===2);
+   const mediaMessage=a.locator('#messages .message').filter({hasText:'Кадр'});
+   assert.doesNotMatch(await mediaMessage.textContent(),/media\.example\.test/);
+   assert.equal(await mediaMessage.getByRole('link',{name:'Open image'}).getAttribute('href'),photo);
+   assert.equal(await mediaMessage.getByRole('link',{name:'Open GIF'}).getAttribute('href'),gif);
    assert.equal(await a.getByRole('link',{name:'https://example.com/film',exact:true}).getAttribute('rel'),'noopener noreferrer');
    await a.screenshot({path:`test-results/retro-night-${name}.png`,fullPage:true});
    for(const page of [a,b]){

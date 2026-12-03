@@ -151,7 +151,7 @@ $('toggle-users').onclick=()=>{
   if(atBottom)scrollBottom();
 };
 function quoteExcerpt(message){
-  const text=message.text.replace(/\s+/g,' ');
+  const text=messageSummary(message.text);
   return message.nickname+' › '+(text.length>180?text.slice(0,177)+'…':text);
 }
 function setQuote(message){
@@ -170,6 +170,26 @@ function externalLink(url){
   return link;
 }
 
+const chatLinkPattern=/https?:\/\/[^\s<>"']+/gi;
+function parseChatLink(value){
+  const address=value.replace(/[.,;:!?)}\]]+$/,'');
+  try{
+    const url=new URL(address);
+    if(!url.username&&!url.password)return {address,url};
+  }catch{}
+}
+function imageLabel(url){
+  if(!/\.(?:avif|gif|jpe?g|png|webp|bmp)$/i.test(url.pathname))return '';
+  return /\.gif$/i.test(url.pathname)?'GIF':'image';
+}
+function messageSummary(text){
+  return text.replace(chatLinkPattern,match=>{
+    const link=parseChatLink(match);
+    const label=link&&imageLabel(link.url);
+    return label?`[${label}]${match.slice(link.address.length)}`:match;
+  }).replace(/\s+/g,' ');
+}
+
 function renderMessageText(body,text){
   const previews=document.createDocumentFragment();
   let end=0;
@@ -179,33 +199,37 @@ function renderMessageText(body,text){
     body.append(fragment);
     mentioned ||= !!mentionPattern?.test(fragment);
   }
-  for(const match of text.matchAll(/https?:\/\/[^\s<>"']+/gi)){
-    const address=match[0].replace(/[.,;:!?)}\]]+$/,'');
-    let url;
-    try{url=new URL(address);}catch{continue;}
-    if(url.username||url.password)continue;
+  for(const match of text.matchAll(chatLinkPattern)){
+    const parsed=parseChatLink(match[0]);
+    if(!parsed)continue;
+    const {address,url}=parsed;
     appendText(text.slice(end,match.index));
     const link=externalLink(url);
-    link.textContent=address;
-    body.append(link);
     end=match.index+address.length;
 
-    if(previewCount<3&&url.protocol==='https:'&&/\.(?:avif|gif|jpe?g|png|webp|bmp)$/i.test(url.pathname)){
-      const preview=externalLink(url);
-      preview.className='media-preview';
-      const image=document.createElement('img');
-      image.loading='lazy';
-      image.decoding='async';
-      image.referrerPolicy='no-referrer';
-      image.alt=/\.gif$/i.test(url.pathname)?'Open GIF':'Open image';
-      image.addEventListener('error',()=>preview.remove(),{once:true});
-      preview.append(image);
-      image.src=url.href;
-      previews.append(preview);
-      previewCount++;
+    const label=imageLabel(url);
+    if(!label||previewCount>=3||url.protocol!=='https:'){
+      link.textContent=label?`Open ${label}`:address;
+      body.append(link);
+      continue;
     }
+    link.className='media-preview';
+    const image=document.createElement('img');
+    image.loading='lazy';
+    image.decoding='async';
+    image.referrerPolicy='no-referrer';
+    image.alt=`Open ${label}`;
+    image.addEventListener('error',()=>{
+      link.className='media-link';
+      link.textContent=image.alt;
+    },{once:true});
+    link.append(image);
+    image.src=url.href;
+    previews.append(link);
+    previewCount++;
   }
   appendText(text.slice(end));
+  body.hidden=!body.textContent.trim();
   return {previews,mentioned};
 }
 
@@ -450,7 +474,7 @@ function showDanmaku(message){
   const author=document.createElement('strong');
   author.className='danmaku-author';
   author.textContent=message.nickname+': ';
-  line.append(author,message.text.replace(/\s+/g,' '));
+  line.append(author,messageSummary(message.text));
   line.addEventListener('animationend',()=>line.remove(),{once:true});
   const lane=danmakuLanes.find(lane=>!lane.firstElementChild)||danmakuLanes[nextDanmakuLane];
   lane.replaceChildren(line);

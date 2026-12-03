@@ -471,6 +471,7 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
   vertical-align: middle;
 }
 .media-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.media-link { display: inline-block; margin: .2rem .35rem .15rem 0; }
 .chat-form { padding-top: 3px; }
 .chat-form textarea { min-height: 2.35rem; font: 1rem/1.35 var(--chat-font); }
 .compose, .quote-draft { display: flex; align-items: center; gap: .35rem; }
@@ -566,7 +567,8 @@ body.fullscreen { overflow: hidden; }
 .floating-chat .chat-layout.show-users { grid-template-columns: minmax(0,1fr); }
 .floating-chat .nick-list, .floating-chat #toggle-users, .floating-chat #older, .floating-chat #new-messages { display: none; }
 .floating-chat #chat-mode { margin-left: auto; }
-.floating-chat .messages > :not(.float-visible), .floating-chat .media-preview, .floating-chat .message blockquote { display: none; }
+.floating-chat .messages > :not(.float-visible), .floating-chat .message blockquote { display: none; }
+.floating-chat .media-preview { width: min(5rem, 100%); height: 3rem; }
 .floating-chat .message p { max-height: 2.96em; overflow: hidden; }
 .floating-chat .chat-form textarea { height: 2.4rem; resize: none; }
 
