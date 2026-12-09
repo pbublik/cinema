@@ -2,7 +2,7 @@ import {Player} from './player.js';
 import {wallpapers} from './wallpapers.js';
 const $=id=>document.getElementById(id);
 let roomId=/^\/room\/([\w-]{32})$/.exec(location.pathname)?.[1]||null;
-let self,host,state,socket,reconnectTimer,retry=0,stopped=false,connected=false,serverOffset=0,lastPong=Date.now(),pendingControl=null,inflight=false,controlTimer,toastTimer;
+let self,host,state,socket,reconnectTimer,retry=0,stopped=false,connected=false,serverOffset=0,pendingControl=null,inflight=false,controlTimer,toastTimer;
 let videoKey=null,manualSync=false,joined=false,historyPending=false,oldest=null,messageIds=new Set();
 let playbackLocked=false;
 let draftQuote=null, chatPending=null, mentionPattern;
@@ -23,6 +23,13 @@ $('theme').onclick=()=>{
   const night=document.documentElement.dataset.theme!=='night';
   applyTheme(night);
   storage.set('theme',night?'night':'light');
+};
+const chatFont=$('chat-font');
+chatFont.value=storage.get('chatFont')==='arial'?'arial':'fixedsys';
+document.documentElement.dataset.chatFont=chatFont.value;
+chatFont.onchange=()=>{
+  document.documentElement.dataset.chatFont=chatFont.value;
+  storage.set('chatFont',chatFont.value);
 };
 const backgroundMode=$('background-mode');
 for(const {id,label} of wallpapers)backgroundMode.add(new Option(label,id));
@@ -399,7 +406,7 @@ function connect(){
   const old=socket;
   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
   const active=socket;old?.close();
-  socket.onopen=()=>{if(socket!==active)return;socket.send(JSON.stringify({type:'join',roomId}));lastPong=Date.now();};
+  socket.onopen=()=>{if(socket!==active)return;socket.send(JSON.stringify({type:'join',roomId}));};
   socket.onmessage=event=>{
     if(socket!==active)return;
     let data;try{data=JSON.parse(event.data);}catch{return;}
@@ -434,7 +441,7 @@ function connect(){
       updateChatButtons();
     }
     else if(data.type==='history'){historyPending=false;messages(data.messages,{prepend:true});$('older').disabled=false;$('older').hidden=!data.hasOlder;}
-    else if(data.type==='pong'){lastPong=Date.now();const rtt=Date.now()-data.clientTime;if(rtt<5000)serverOffset=data.serverTime+rtt/2-Date.now();}
+    else if(data.type==='pong'){const rtt=Date.now()-data.clientTime;if(rtt>=0&&rtt<5000)serverOffset=data.serverTime+rtt/2-Date.now();}
     else if(data.type==='error'){inflight=false;pendingControl=null;error(data.message);if(data.join){stopped=true;socket.close();$('welcome').hidden=false;$('entry-error').textContent=data.message;$('enter').disabled=false;setConnected(false,'Offline');}}
   };
   socket.onclose=()=>{if(socket!==active)return;inflight=false;pendingControl=null;chatPending=null;historyPending=false;$('older').disabled=false;setConnected(false,stopped?'Offline':'Connection lost');if(!stopped){const delay=Math.min(30000,1000*2**Math.min(retry++,5))+Math.random()*500;reconnectTimer=setTimeout(connect,delay);}};
@@ -590,7 +597,14 @@ window.addEventListener('online',()=>{if(!connected&&roomId&&!stopped){socket?.c
 window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(reconnectTimer);socket?.close();player.destroy();});
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 window.addEventListener('popstate',()=>location.reload());
-setInterval(()=>{if(connected){if(Date.now()-lastPong>20000){socket?.close();return;}send({type:'ping',clientTime:Date.now()});reconcile();}},5000);
+// The server checks transport liveness with WebSocket ping frames. These pings only synchronize playback time.
+function syncClock(){
+  if(!connected)return;
+  send({type:'ping',clientTime:Date.now()});
+  reconcile();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncClock();});
+setInterval(syncClock,5000);
 if(roomId){$('entry-title').textContent='Join a room';$('entry-description').textContent='Choose a nickname to join the watch party.';$('enter').textContent='Join room';}
 $('nickname').value=storage.get('nickname')||'';
 request('/api/session').then(session=>{if(session.id){self=session.id;$('nickname').value=session.nickname;if(roomId)connect();}}).catch(()=>error('Could not reach the server. Check your connection and reload the page.'));

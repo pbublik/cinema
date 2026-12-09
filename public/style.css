@@ -174,8 +174,8 @@ button.primary:focus-visible { outline: 1px dotted currentColor; outline-offset:
 }
 .topbar-actions, .room-actions { display: flex; align-items: center; gap: .8rem; }
 .topbar-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; }
-.background-picker { display: flex; align-items: center; gap: .35rem; font-size: .875rem; }
-.background-picker select {
+.topbar-picker { display: flex; align-items: center; gap: .35rem; font-size: .875rem; }
+.topbar-picker select {
   padding: .16rem .25rem;
   border: 1px solid;
   border-color: var(--shadow) var(--edge) var(--edge) var(--shadow);
@@ -385,6 +385,9 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 #playback-lock[aria-checked='true'] .lock-track { justify-content: flex-end; background: var(--primary); }
 #playback-lock[aria-checked='true'] .lock-track::before { background: var(--link); }
 
+:root[data-chat-font='arial'] :is(.chat, #danmaku-overlay, #danmaku-form) {
+  --chat-font: Arial, Helvetica, sans-serif;
+}
 .chat { display: flex; flex-direction: column; height: clamp(26rem, 67vh, 46rem); }
 .chat-layout {
   display: grid;

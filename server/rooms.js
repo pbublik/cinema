@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { parseVideo } from './video.js';
 const id = () => randomBytes(24).toString('base64url');
+const departureDelay=15000;
 export function nickname(value) {
   const name=typeof value==='string' ? value.normalize('NFKC').trim() : '';
   if (!/^[\p{L}\p{N}_ .-]{2,24}$/u.test(name)) throw new Error('Use 2–24 letters, numbers, spaces, periods, hyphens, or underscores for your nickname.');
   return name;
 }
 export class Rooms {
-  constructor({now=Date.now, grace=60000, changed=()=>{}}={}) {this.rooms=new Map();this.now=now;this.grace=grace;this.changed=changed;}
+  constructor({now=Date.now, grace=60000, changed=()=>{}}={}) {this.rooms=new Map();this.pendingDepartures=new Map();this.now=now;this.grace=grace;this.changed=changed;}
   create(session) {
     const room={id:id(),host:session.id,members:new Map(),messages:[],nextMessage:1,state:{video:null,position:0,playing:false,updatedAt:this.now(),version:0},emptyAt:null,createdAt:this.now()};
     this.rooms.set(room.id,room); this.changed(); return room;
@@ -20,18 +21,25 @@ export class Rooms {
     let member=room.members.get(session.id);
     if(!member) {member={id:session.id,nickname:name,joinedAt:this.now(),sockets:new Set(),offlineAt:null,chatTimes:[]};room.members.set(member.id,member);}
     const wasOffline=member.sockets.size===0;
+    this.announceDeparture(room,member);
+    const reconnected=this.pendingDepartures.delete(member);
     if(wasOffline) member.connectedAt=this.now();
     member.nickname=name;member.sockets.add(socket);member.offlineAt=null;room.emptyAt=null;
     if(!room.host) room.host=member.id;
-    if(wasOffline) this.message(room,`${name} joined the room.`,null);
+    if(wasOffline&&!reconnected) this.message(room,`${name} joined the room.`,null);
     this.changed();return member;
   }
   leave(room,member,socket) {
-    member.sockets.delete(socket);
-    if(member.sockets.size) return;
-    member.offlineAt=this.now();this.message(room,`${member.nickname} disconnected.`,null);
+    if(!member.sockets.delete(socket)||member.sockets.size)return;
+    member.offlineAt=this.now();
+    this.pendingDepartures.set(member,room);
     if(![...room.members.values()].some(m=>m.sockets.size)) room.emptyAt=this.now();
     this.changed();
+  }
+  announceDeparture(room,member){
+    if(!this.pendingDepartures.has(member)||this.now()-member.offlineAt<departureDelay)return;
+    this.pendingDepartures.delete(member);
+    this.message(room,`${member.nickname} disconnected.`,null);
   }
   message(room,text,member,quoteId) {
     let quote;
@@ -84,6 +92,7 @@ export class Rooms {
     this.broadcast(room,{type:'state',state:room.state,serverTime:this.now()});this.changed();
   }
   tick() {
+    for(const [member,room] of this.pendingDepartures)this.announceDeparture(room,member);
     for(const room of this.rooms.values()) {
       const host=room.members.get(room.host);
       if(!host || (!host.sockets.size && host.offlineAt!==null && this.now()-host.offlineAt>=this.grace)) {
