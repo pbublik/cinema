@@ -48,6 +48,32 @@
           <p id="entry-error" class="error" role="alert"></p>
         </div>
       </div>
+      <section id="screening" class="window entry-card" aria-labelledby="screening-heading" hidden>
+        <div class="titlebar"><h2 id="screening-heading">Next screening</h2></div>
+        <div class="entry-body screening-body">
+          <p id="screening-status" role="status">No screening scheduled.</p>
+          <div id="screening-details" hidden>
+            <img id="screening-image" alt="Film poster" referrerpolicy="no-referrer" hidden>
+            <div class="screening-info">
+              <h3 id="screening-title"></h3>
+              <time id="screening-date"></time>
+              <p id="screening-time" hidden></p>
+              <a id="screening-link" target="_blank" rel="noopener noreferrer">Open film ↗</a>
+            </div>
+          </div>
+          <details id="screening-editor" hidden>
+            <summary>Edit screening</summary>
+            <form id="screening-form" class="screening-body">
+              <label>Film title<input name="title" maxlength="120" required></label>
+              <label>Screening date<input name="date" type="date" required></label>
+              <label>Film link<input name="url" type="url" maxlength="2048" required></label>
+              <label>Editor key<input name="key" type="password" autocomplete="off" required></label>
+              <button type="submit" class="primary">Save screening</button>
+              <p id="screening-feedback" class="error" role="status"></p>
+            </form>
+          </details>
+        </div>
+      </section>
     </section>
     <section id="room" hidden>
       <div class="room-heading">

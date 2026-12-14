@@ -53,6 +53,52 @@ function notice(text){$('player-notice').replaceChildren();$('player-notice').hi
 function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function error(text){$(joined?'room-error':'entry-error').textContent=text;}
 async function request(path,data){const response=await fetch(path,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const result=await response.json();if(!response.ok)throw new Error(result.error||'Server unavailable.');return result;}
+if(!roomId){
+  const form=$('screening-form');
+  const feedback=$('screening-feedback');
+  const saveButton=form.querySelector('button');
+  const dateFormat=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  function showScreening(screening){
+    $('screening-status').hidden=Boolean(screening);
+    $('screening-details').hidden=!screening;
+    if(!screening)return;
+    $('screening-title').textContent=screening.title;
+    $('screening-date').dateTime=screening.date;
+    $('screening-date').textContent=dateFormat.format(new Date(screening.date));
+    $('screening-time').textContent=screening.time||'';
+    $('screening-time').hidden=!screening.time;
+    const poster=$('screening-image');
+    poster.hidden=!screening.image;
+    if(screening.image){
+      poster.alt=`Poster for ${screening.title}`;
+      poster.src=screening.image;
+    }
+    else poster.removeAttribute('src');
+    const link=$('screening-link');
+    link.hidden=!screening.url;
+    if(screening.url)link.href=screening.url;
+    else link.removeAttribute('href');
+    for(const field of ['title','date','url'])form.elements.namedItem(field).value=screening[field]??'';
+  }
+  $('screening').hidden=false;
+  request('/api/screening').then(({screening,editingEnabled})=>{
+    showScreening(screening);
+    $('screening-editor').hidden=!editingEnabled;
+  }).catch(error=>{$('screening-status').textContent=error.message;});
+  $('screening-image').onerror=()=>{$('screening-image').hidden=true;};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    feedback.textContent='';
+    saveButton.disabled=true;
+    try{
+      const {screening}=await request('/api/screening',Object.fromEntries(new FormData(form)));
+      showScreening(screening);
+      form.elements.namedItem('key').value='';
+      $('screening-editor').open=false;
+    }catch(error){feedback.textContent=error.message;}
+    finally{saveButton.disabled=false;}
+  };
+}
 function send(data){if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify(data));return true;}error('Connection lost. Please wait while we reconnect.');return false;}
 function updateChatButtons(){
   $('send-message').disabled=!connected||!!chatPending;
