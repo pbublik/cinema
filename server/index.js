@@ -53,7 +53,7 @@ export async function createApp({dataDir=path.join(root,'data'),grace=60000,sche
         if(req.method==='GET'&&url.pathname==='/api/session'){const s=session(req);return json(res,200,s?{id:s.id,nickname:s.nickname}:{id:null});}
         if(req.method==='GET'&&url.pathname==='/api/screening'){
           if(!screeningFeed)return json(res,200,{screening,editingEnabled:Boolean(scheduleKeyHash)});
-          try{return json(res,200,{screening:await screeningFeed(),editingEnabled:false});}
+          try{return json(res,200,{...await screeningFeed(),editingEnabled:false});}
           catch{return json(res,502,{error:'Could not load the schedule from Google Sheets.'});}
         }
         if(req.method!=='POST')return json(res,405,{error:'Method not allowed.'});

@@ -80,10 +80,18 @@ if(!roomId){
     else link.removeAttribute('href');
     for(const field of ['title','date','url'])form.elements.namedItem(field).value=screening[field]??'';
   }
-  $('screening').hidden=false;
-  request('/api/screening').then(({screening,editingEnabled})=>{
+  $('screening-board').hidden=false;
+  request('/api/screening').then(({screening,watchedFilms=[],lastWatched=false,editingEnabled})=>{
+    $('screening-heading').textContent=lastWatched?'Last watched':'Next screening';
     showScreening(screening);
     $('screening-editor').hidden=!editingEnabled;
+    for(const entry of watchedFilms){
+      const [,date='',film=entry]=entry.match(/^(.+?)\s+[—–]\s+([\s\S]+)$/)??[];
+      const [title,director]=film.split(/,\s*dir\.\s*/i,2);
+      const row=$('watched-rows').insertRow();
+      for(const value of [date,title,director??''])row.insertCell().textContent=value;
+    }
+    $('watched-films').hidden=!watchedFilms.length;
   }).catch(error=>{$('screening-status').textContent=error.message;});
   $('screening-image').onerror=()=>{$('screening-image').hidden=true;};
   form.onsubmit=async event=>{
