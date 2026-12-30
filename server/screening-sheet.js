@@ -4,18 +4,20 @@ function sheetFields(csv){
   let row=[];
   let rowNumber=0;
   let lastWatched=false;
+  let announcement='';
   const cells=csv.replace(/^\uFEFF/,'').matchAll(/(?:"((?:[^"]|"")*)"|([^,\r\n]*))(,|\r?\n|\r|$)/g);
   for(const [,quoted,plain,delimiter] of cells){
     row.push((quoted?.replaceAll('""','"')??plain).trim());
     if(delimiter===',')continue;
     rowNumber++;
     if(rowNumber===5)lastWatched=row[0]==='1';
+    if(rowNumber===6)announcement=row[0].replace(/\s+/g,' ');
     const [label,value]=row;
     if(label&&value&&label.toLowerCase()!==value.toLowerCase())fields.set(label.toLowerCase(),value);
     if(row[9])watchedFilms.push(row[9]);
     row=[];
   }
-  return {fields,watchedFilms,lastWatched};
+  return {fields,watchedFilms,lastWatched,announcement};
 }
 
 function httpsLink(value){
@@ -27,9 +29,9 @@ function httpsLink(value){
 }
 
 export function parseScreeningSheet(csv){
-  const {fields,watchedFilms,lastWatched}=sheetFields(csv);
+  const {fields,watchedFilms,lastWatched,announcement}=sheetFields(csv);
   const title=fields.get('movie');
-  if(!title)return {screening:null,watchedFilms,lastWatched};
+  if(!title)return {screening:null,watchedFilms,lastWatched,announcement};
   const rawDate=fields.get('date')??'';
   const date=rawDate.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/,'$3-$2-$1');
   const day=new Date(date);
@@ -37,7 +39,7 @@ export function parseScreeningSheet(csv){
     throw new Error('Invalid screening date in Google Sheets.');
   }
   const screening={title,date,time:fields.get('time'),image:httpsLink(fields.get('image link')),url:httpsLink(fields.get('film link'))};
-  return {screening,watchedFilms,lastWatched};
+  return {screening,watchedFilms,lastWatched,announcement};
 }
 
 export function createScreeningFeed(sheetId){

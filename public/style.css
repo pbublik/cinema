@@ -153,7 +153,7 @@ button.primary:focus-visible { outline: 1px dotted currentColor; outline-offset:
   border-bottom: 1px solid var(--outer);
   box-shadow: 0 2px var(--shadow);
 }
-.brand-track { flex: 1 1 auto; min-width: max-content; }
+.brand-track { flex: 1 1 15rem; min-width: 0; display: flex; align-items: center; gap: .45rem; }
 .brand {
   position: relative;
   display: inline-flex;
@@ -164,13 +164,13 @@ button.primary:focus-visible { outline: 1px dotted currentColor; outline-offset:
   letter-spacing: .035em;
   text-decoration: none;
 }
-@keyframes brand-travel {
-  from { left: 0; transform: translateX(0); }
-  to { left: 100%; transform: translateX(-100%); }
-}
+.announcement-track { flex: 1; min-width: 0; overflow-x: auto; background: #000; color: #62ff68; font: 1rem/1.6 'Lucida Console', Consolas, monospace; }
+.announcement-track span { display: inline-block; padding: 0 .45rem; }
+@keyframes announcement-travel { to { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: no-preference) {
-  .brand-track:not(.is-playing) .brand { animation: brand-travel 14s linear infinite alternate; }
-  .brand-track .brand:is(:hover, :focus) { animation-play-state: paused; }
+  .announcement-track.has-announcement { overflow: hidden; white-space: nowrap; }
+  .announcement-track.has-announcement span { padding-inline-start: 100%; animation: announcement-travel 20s linear infinite; }
+  .announcement-track:is(:hover, :focus) span { animation-play-state: paused; }
 }
 .topbar-actions, .room-actions { display: flex; align-items: center; gap: .8rem; }
 .topbar-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; }

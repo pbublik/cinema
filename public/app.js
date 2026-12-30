@@ -53,6 +53,13 @@ function notice(text){$('player-notice').replaceChildren();$('player-notice').hi
 function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function error(text){$(joined?'room-error':'entry-error').textContent=text;}
 async function request(path,data){const response=await fetch(path,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const result=await response.json();if(!response.ok)throw new Error(result.error||'Server unavailable.');return result;}
+const screeningRequest=request('/api/screening').then(data=>{
+  if(data.announcement){
+    $('announcement').textContent=data.announcement;
+    $('announcement-track').classList.add('has-announcement');
+  }
+  return data;
+}).catch(error=>({error}));
 if(!roomId){
   const form=$('screening-form');
   const feedback=$('screening-feedback');
@@ -81,7 +88,8 @@ if(!roomId){
     for(const field of ['title','date','url'])form.elements.namedItem(field).value=screening[field]??'';
   }
   $('screening-board').hidden=false;
-  request('/api/screening').then(({screening,watchedFilms=[],lastWatched=false,editingEnabled})=>{
+  screeningRequest.then(({screening,watchedFilms=[],lastWatched=false,editingEnabled,error})=>{
+    if(error)throw error;
     $('screening-heading').textContent=lastWatched?'Last watched':'Next screening';
     showScreening(screening);
     $('screening-editor').hidden=!editingEnabled;
@@ -434,7 +442,6 @@ function applyState(next,force=false){
   if(state&&next.version<state.version)return;
   state=next;
   const key=next.video?.embed||null;
-  $('brand-track').classList.toggle('is-playing',!!(key&&next.playing));
   updatePermissions();
   if(key!==videoKey){
     videoKey=key;
