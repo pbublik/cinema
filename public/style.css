@@ -232,6 +232,7 @@ main { max-width: 1600px; margin: auto; padding: 1rem 4%; }
 .watched-sheet th, .watched-sheet td { padding: .3rem .45rem; border-right: 1px solid var(--shadow); border-bottom: 1px solid var(--shadow); text-align: left; }
 .watched-sheet th { position: sticky; top: 0; background: var(--panel); box-shadow: inset 1px 1px var(--edge); }
 .watched-sheet td { overflow-wrap: anywhere; }
+.watched-sheet :is(th, td):first-child { width: 1%; white-space: nowrap; overflow-wrap: normal; }
 @media (max-width: 58rem) {
   .screening-board { flex-direction: column; align-items: center; }
   #watched-films { flex: auto; width: min(100%, 35rem); }
